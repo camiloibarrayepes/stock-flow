@@ -1,0 +1,12 @@
+node_modules
+coverage
+.git
+.github
+.gitignore
+.env
+*.log
+.DS_Store
+tests
+helm
+argocd
+README.md
