@@ -14,5 +14,5 @@ resources:
 
 image:
   repository: ghcr.io/camiloibarrayepes/stock-flow
-  tag: "sha-fd40369"
+  tag: "sha-c31d9f1"
   pullPolicy: IfNotPresent
