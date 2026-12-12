@@ -25,6 +25,17 @@ app.get('/version', (req, res) => {
     });
 });
 
+// Microservice information.
+app.get('/info', (req, res) => {
+    res.json({
+        name: 'StockFlow',
+        description: 'Inventory Management Microservice',
+        architecture: 'Layered Architecture',
+        deployment: 'Kubernetes',
+        delivery: 'GitOps with ArgoCD'
+    });
+});
+
 app.use(productRoutes);
 
 module.exports = app;

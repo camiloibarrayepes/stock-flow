@@ -3,6 +3,15 @@ const app = require('../src/app');
 
 describe('StockFlow API', () => {
 
+    test('GET /info returns microservice information', async () => {
+        const response = await request(app).get('/info');
+
+        expect(response.statusCode).toBe(200);
+        expect(response.body.name).toBe('StockFlow');
+        expect(response.body.deployment).toBe('Kubernetes');
+        expect(response.body.delivery).toBe('GitOps with ArgoCD');
+    });
+
     test('GET /health returns UP', async () => {
         const response = await request(app).get('/health');
 
