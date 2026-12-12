@@ -1,0 +1,144 @@
+name: StockFlow CI/CD
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'helm/**'
+      - 'argocd/**'
+      - 'README.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: stock-flow-main
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: ghcr.io/camiloibarrayepes/stock-flow
+
+jobs:
+  test:
+    name: Continuous Integration
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+
+  build:
+    name: Build and Publish Docker Image
+    needs: test
+    runs-on: ubuntu-latest
+
+    outputs:
+      image_tag: ${{ steps.version.outputs.tag }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate image version
+        id: version
+        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ steps.version.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/camiloibarrayepes/stock-flow
+
+  deploy:
+    name: Update GitOps Deployment
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Update Helm production values
+        env:
+          IMAGE_TAG: ${{ needs.build.outputs.image_tag }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import re
+
+          path = Path("helm/stock-flow/values-prod.yaml")
+          content = path.read_text()
+
+          content = re.sub(
+              r"(?m)^image:\n(?:[ \t]+[^\n]*\n)*",
+              "",
+              content
+          )
+
+          content = content.rstrip() + "\n\n"
+          content += (
+              "image:\n"
+              f"  repository: {os.environ['IMAGE_NAME']}\n"
+              f"  tag: \"{os.environ['IMAGE_TAG']}\"\n"
+              "  pullPolicy: IfNotPresent\n"
+          )
+
+          path.write_text(content)
+          PY
+
+      - name: Commit GitOps configuration
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add helm/stock-flow/values-prod.yaml
+
+          if git diff --cached --quiet; then
+            echo "No deployment changes"
+          else
+            git commit -m "chore: update StockFlow deployment image"
+            git push origin main
+          fi
