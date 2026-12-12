@@ -11,3 +11,8 @@ resources:
   limits:
     cpu: 500m
     memory: 256Mi
+
+image:
+  repository: ghcr.io/camiloibarrayepes/stock-flow
+  tag: "sha-fd40369"
+  pullPolicy: IfNotPresent
