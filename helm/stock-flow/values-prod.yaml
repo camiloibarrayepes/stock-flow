@@ -1,0 +1,13 @@
+replicaCount: 1
+
+config:
+  nodeEnv: production
+  lowStockThreshold: 3
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
